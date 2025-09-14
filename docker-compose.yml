@@ -1,0 +1,254 @@
+# Docker Compose optimizado para Indico + Rocket.Chat en KVM2
+# GETEM.org - Gestión de Eventos Académicos y Comunicación
+version: '3.8'
+
+services:
+  # ===== INFRAESTRUCTURA COMPARTIDA =====
+
+  # Nginx Proxy Reverso Compartido
+  nginx:
+    image: nginx:alpine
+    container_name: shared_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - nginx_logs:/var/log/nginx
+    depends_on:
+      - indico
+      - rocketchat
+    networks:
+      - shared_network
+    mem_limit: 128m
+    cpus: 0.2
+
+  # PostgreSQL Compartido (múltiples bases de datos)
+  postgres:
+    image: postgres:13-alpine
+    container_name: shared_postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_MULTIPLE_DATABASES=indico,rocketchat
+      - POSTGRES_USER=shared_admin
+      - POSTGRES_PASSWORD=${POSTGRES_ADMIN_PASSWORD}
+      - POSTGRES_HOST_AUTH_METHOD=md5
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgresql/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - shared_network
+    mem_limit: 512m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shared_admin"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Redis Compartido
+  redis:
+    image: redis:6-alpine
+    container_name: shared_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    networks:
+      - shared_network
+    mem_limit: 64m
+    cpus: 0.1
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ===== APLICACIONES ESPECÍFICAS =====
+
+  # Indico - Gestión de Eventos Académicos
+  indico:
+    image: indico/indico:latest
+    container_name: indico_app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      # Configuración Base
+      - INDICO_SECRET_KEY=${INDICO_SECRET_KEY}
+      - INDICO_DB_URI=postgresql://indico:${INDICO_DB_PASSWORD}@postgres:5432/indico
+      - INDICO_REDIS_URL=redis://redis:6379/0
+      - INDICO_BASE_URL=https://indico.getem.org
+
+      # Configuración Email (usar MailerLite)
+      - INDICO_EMAIL_SMTP_SERVER=${SMTP_SERVER}
+      - INDICO_EMAIL_SMTP_PORT=587
+      - INDICO_EMAIL_SMTP_USERNAME=${SMTP_USERNAME}
+      - INDICO_EMAIL_SMTP_PASSWORD=${SMTP_PASSWORD}
+
+      # Configuración Optimizada para KVM2
+      - INDICO_WSGI_PROCESSES=2
+      - INDICO_WSGI_THREADS=2
+      - INDICO_CACHE_BACKEND=redis
+      - INDICO_CACHE_REDIS_URL=redis://redis:6379/1
+      - INDICO_SESSION_BACKEND=redis
+      - INDICO_SESSION_REDIS_URL=redis://redis:6379/2
+
+      # Configuración de Seguridad
+      - INDICO_ADMIN_EMAIL=admin@getem.org
+      - INDICO_DEFAULT_LOCALE=es_ES
+      - INDICO_DEFAULT_TIMEZONE=Europe/Madrid
+
+    volumes:
+      - indico_data:/opt/indico/data
+      - indico_logs:/opt/indico/log
+      - indico_cache:/opt/indico/cache
+      - indico_uploads:/opt/indico/uploads
+    networks:
+      - shared_network
+    mem_limit: 768m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Rocket.Chat - Plataforma de Comunicación
+  rocketchat:
+    image: rocket.chat:latest
+    container_name: rocketchat_app
+    restart: unless-stopped
+    depends_on:
+      - mongo
+      - postgres
+      - redis
+    environment:
+      # Configuración Base
+      - MONGO_URL=mongodb://mongo:27017/rocketchat?replicaSet=rs0
+      - MONGO_OPLOG_URL=mongodb://mongo:27017/local?replicaSet=rs0
+      - ROOT_URL=https://chat.getem.org
+      - PORT=3000
+
+      # Configuración PostgreSQL (opcional para some features)
+      - DATABASE_URL=postgresql://rocketchat:${ROCKETCHAT_DB_PASSWORD}@postgres:5432/rocketchat
+
+      # Configuración de Optimización para KVM2
+      - NODE_ENV=production
+      - OVERWRITE_SETTING_Accounts_TwoFactorAuthentication_Enabled=false
+      - OVERWRITE_SETTING_FileUpload_MaxFileSize=10485760
+      - OVERWRITE_SETTING_Livechat_enabled=false
+
+      # Configuración Email
+      - OVERWRITE_SETTING_MAIL_URL=smtp://mailerlite:587
+      - OVERWRITE_SETTING_MAIL_USERNAME=${SMTP_USERNAME}
+      - OVERWRITE_SETTING_MAIL_PASSWORD=${SMTP_PASSWORD}
+
+    volumes:
+      - rocketchat_data:/app/uploads
+    networks:
+      - shared_network
+    mem_limit: 512m
+    cpus: 0.8
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/v1/info"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # MongoDB para Rocket.Chat
+  mongo:
+    image: mongo:4.4
+    container_name: rocketchat_mongo
+    restart: unless-stopped
+    command: mongod --oplogSize 128 --replSet rs0
+    volumes:
+      - mongo_data:/data/db
+      - mongo_config:/data/configdb
+      - ./mongodb/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - shared_network
+    mem_limit: 256m
+    cpus: 0.3
+    healthcheck:
+      test: ["CMD", "mongo", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # MongoDB Init (para replica set)
+  mongo-init-replica:
+    image: mongo:4.4
+    container_name: mongo_init_replica
+    depends_on:
+      - mongo
+    entrypoint: ["bash", "-c", "
+      until mongo --host mongo --eval 'printjson(rs.status())' 2>/dev/null; do
+        echo 'Waiting for MongoDB to start...';
+        sleep 2;
+      done;
+      mongo --host mongo --eval 'rs.initiate({_id: \"rs0\", members: [{_id: 0, host: \"mongo:27017\"}]})';
+      echo 'Replica set initialized';
+    "]
+    networks:
+      - shared_network
+    profiles:
+      - init
+
+volumes:
+  # Volúmenes de infraestructura
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  nginx_logs:
+    driver: local
+  mongo_data:
+    driver: local
+  mongo_config:
+    driver: local
+
+  # Volúmenes de aplicaciones
+  indico_data:
+    driver: local
+  indico_logs:
+    driver: local
+  indico_cache:
+    driver: local
+  indico_uploads:
+    driver: local
+  rocketchat_data:
+    driver: local
+
+networks:
+  shared_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+# Perfiles para diferentes entornos
+profiles:
+  init:
+    services:
+      - mongo-init-replica
+  prod:
+    services:
+      - nginx
+      - postgres
+      - redis
+      - indico
+      - rocketchat
+      - mongo
+  dev:
+    services:
+      - postgres
+      - redis
+      - indico
+      - rocketchat
+      - mongo

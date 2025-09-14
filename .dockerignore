@@ -1,0 +1,177 @@
+# Docker ignore file para GETEM Indico + Rocket.Chat
+# Optimizado para KVM2
+
+# ===============================================
+# ARCHIVOS TEMPORALES Y DE SISTEMA
+# ===============================================
+.tmp/
+.temp/
+*.tmp
+*.temp
+*.log
+*.pid
+*.seed
+*.pid.lock
+*.swp
+*.swo
+
+# ===============================================
+# DEPENDENCIAS Y NODE_MODULES
+# ===============================================
+node_modules/
+bower_components/
+vendor/
+.bundle/
+
+# ===============================================
+# ARCHIVOS DE DESARROLLO
+# ===============================================
+.env
+.env.local
+.env.development
+.env.test
+.env.staging
+.env.production
+
+# ===============================================
+# IDE Y EDITORES
+# ===============================================
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+.DS_Store
+Thumbs.db
+
+# ===============================================
+# GIT
+# ===============================================
+.git/
+.gitignore
+.gitattributes
+.gitkeep
+
+# ===============================================
+# DOCKER - NO INCLUIR EN IMAGENES
+# ===============================================
+Dockerfile
+Dockerfile.*
+docker-compose*.yml
+docker-compose.override.yml
+.dockerignore
+
+# ===============================================
+# BACKUP Y DATOS
+# ===============================================
+*.backup
+*.bak
+*.sql
+*.dump
+backups/
+*.tar.gz
+*.zip
+
+# ===============================================
+# DOCUMENTACIÓN (EXCEPTO README)
+# ===============================================
+*.md
+!README.md
+docs/
+wiki/
+*.pdf
+*.doc
+*.docx
+
+# ===============================================
+# ARCHIVOS DE CONFIGURACIÓN SENSIBLES
+# ===============================================
+nginx/ssl/*
+!nginx/ssl/.gitkeep
+*.key
+*.crt
+*.pem
+*.p12
+*.pfx
+
+# ===============================================
+# CACHE Y ARCHIVOS TEMPORALES
+# ===============================================
+.cache/
+.tmp/
+logs/
+*.log
+*.out
+
+# ===============================================
+# SISTEMAS OPERATIVOS
+# ===============================================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# ===============================================
+# APLICACIONES ESPECÍFICAS
+# ===============================================
+
+# Indico
+indico/etc/local_config.yml
+indico/data/*
+indico/log/*
+indico/cache/*
+indico/uploads/*
+
+# Rocket.Chat
+rocketchat/uploads/*
+rocketchat/.meteor/local/
+
+# MongoDB
+mongodb/data/*
+mongodb/logs/*
+
+# PostgreSQL
+postgresql/data/*
+postgresql/logs/*
+
+# ===============================================
+# BUILD Y DEPLOYMENT
+# ===============================================
+.build/
+dist/
+build/
+out/
+coverage/
+
+# ===============================================
+# TESTING
+# ===============================================
+coverage/
+.nyc_output/
+junit.xml
+test-results/
+
+# ===============================================
+# SEGURIDAD
+# ===============================================
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+secrets/
+private/
+
+# ===============================================
+# MISC
+# ===============================================
+*.tgz
+*.tar.gz
+*.rar
+*.7z
+*.deb
+*.rpm
+*.msi
+*.exe

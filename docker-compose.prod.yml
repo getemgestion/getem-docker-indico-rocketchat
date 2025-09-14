@@ -1,0 +1,235 @@
+# Docker Compose para Producción - GETEM Indico + Rocket.Chat
+# Optimizado para KVM2 con configuración de recursos limitados
+# Extiende la configuración base con ajustes de producción
+
+version: '3.8'
+
+include:
+  - docker-compose.yml
+
+services:
+  # ===== INFRAESTRUCTURA OPTIMIZADA PARA PRODUCCIÓN =====
+
+  nginx:
+    extends:
+      service: nginx
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: '0.2'
+        reservations:
+          memory: 64M
+          cpus: '0.1'
+    environment:
+      - NGINX_WORKER_PROCESSES=auto
+      - NGINX_WORKER_CONNECTIONS=512
+      - NGINX_KEEPALIVE_TIMEOUT=30
+    volumes:
+      - nginx_logs:/var/log/nginx
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+
+  postgres:
+    extends:
+      service: postgres
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.3'
+    environment:
+      - POSTGRES_SHARED_BUFFERS=128MB
+      - POSTGRES_EFFECTIVE_CACHE_SIZE=256MB
+      - POSTGRES_MAINTENANCE_WORK_MEM=32MB
+      - POSTGRES_CHECKPOINT_COMPLETION_TARGET=0.9
+      - POSTGRES_WAL_BUFFERS=4MB
+      - POSTGRES_MAX_CONNECTIONS=100
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgresql/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./postgresql/init:/docker-entrypoint-initdb.d:ro
+
+  redis:
+    extends:
+      service: redis
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+          cpus: '0.1'
+        reservations:
+          memory: 32M
+          cpus: '0.05'
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --save 900 1 --save 300 10
+
+  # ===== APLICACIONES EN PRODUCCIÓN =====
+
+  indico:
+    extends:
+      service: indico
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: '1.0'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
+    environment:
+      - INDICO_ENV=production
+      - INDICO_DEBUG_MODE=false
+      - INDICO_LOG_LEVEL=WARNING
+      - INDICO_WSGI_PROCESSES=2
+      - INDICO_WSGI_THREADS=2
+      - INDICO_CACHE_TYPE=redis
+      - INDICO_CACHE_REDIS_URL=redis://redis:6379/1
+      - INDICO_SESSION_TYPE=redis
+      - INDICO_SESSION_REDIS_URL=redis://redis:6379/2
+      - INDICO_ATTACHMENTS_STORAGE=filesystem
+      - INDICO_LOGO_URL=https://indico.getem.org/static/logo.png
+    volumes:
+      - indico_data:/opt/indico/data
+      - indico_logs:/opt/indico/log
+      - indico_cache:/opt/indico/cache
+      - indico_uploads:/opt/indico/uploads
+      - ./indico/etc:/opt/indico/etc:ro
+    restart_policy:
+      condition: on-failure
+      delay: 5s
+      max_attempts: 3
+      window: 120s
+
+  rocketchat:
+    extends:
+      service: rocketchat
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.8'
+        reservations:
+          memory: 256M
+          cpus: '0.4'
+    environment:
+      - NODE_ENV=production
+      - OVERWRITE_SETTING_Log_Level=2
+      - OVERWRITE_SETTING_API_Enable_CORS=true
+      - OVERWRITE_SETTING_CDN_PREFIX=
+      - OVERWRITE_SETTING_FileUpload_StorageType=GridFS
+      - OVERWRITE_SETTING_Livechat_enabled=false
+      - OVERWRITE_SETTING_Iframe_Integration_send_enable=false
+      - OVERWRITE_SETTING_Iframe_Integration_receive_enable=false
+    volumes:
+      - rocketchat_data:/app/uploads
+      - ./rocketchat/uploads:/app/uploads:rw
+    restart_policy:
+      condition: on-failure
+      delay: 5s
+      max_attempts: 3
+      window: 120s
+
+  mongo:
+    extends:
+      service: mongo
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.3'
+        reservations:
+          memory: 128M
+          cpus: '0.15'
+    environment:
+      - MONGO_WIRED_TIGER_CACHE_SIZE_GB=0.1
+      - MONGO_WIRED_TIGER_ENGINE_CONFIG_FOR_READS=cache
+    command: mongod --oplogSize 128 --replSet rs0 --wiredTigerCacheSizeGB 0.1
+    volumes:
+      - mongo_data:/data/db
+      - mongo_config:/data/configdb
+      - ./mongodb/mongod.conf:/etc/mongod.conf:ro
+      - ./mongodb/init:/docker-entrypoint-initdb.d:ro
+
+  # ===== MONITOREO Y MANTENIMIENTO =====
+
+  # Health Check Service (opcional)
+  healthcheck:
+    image: alpine:latest
+    container_name: health_monitor
+    depends_on:
+      - nginx
+      - indico
+      - rocketchat
+    command: >
+      sh -c "
+        apk add --no-cache curl &&
+        while true; do
+          echo '=== Health Check @ $(date) ===' &&
+          curl -f http://nginx/nginx-health || echo 'NGINX FAIL' &&
+          curl -f http://indico:8080/ || echo 'INDICO FAIL' &&
+          curl -f http://rocketchat:3000/api/v1/info || echo 'ROCKETCHAT FAIL' &&
+          echo '=== End Health Check ===' &&
+          sleep 60;
+        done
+      "
+    networks:
+      - shared_network
+    profiles:
+      - monitoring
+
+# Configuración de redes y volúmenes (heredada del archivo base)
+networks:
+  shared_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  nginx_logs:
+    driver: local
+  mongo_data:
+    driver: local
+  mongo_config:
+    driver: local
+  indico_data:
+    driver: local
+  indico_logs:
+    driver: local
+  indico_cache:
+    driver: local
+  indico_uploads:
+    driver: local
+  rocketchat_data:
+    driver: local
+
+# Perfiles específicos para producción
+profiles:
+  prod:
+    services:
+      - nginx
+      - postgres
+      - redis
+      - indico
+      - rocketchat
+      - mongo
+  monitoring:
+    services:
+      - healthcheck
+  backup:
+    services:
+      - backup_service
+
+# Variables de entorno para producción
+environment:
+  COMPOSE_PROJECT_NAME: getem-prod
+  DOCKER_TLS_VERIFY: 1
+  DOCKER_CERT_PATH: /certs/docker
