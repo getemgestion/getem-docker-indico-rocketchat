@@ -76,7 +76,7 @@ En el panel de Hostinger o tu registrador de dominios:
 
 **Registros A:**
 ```
-indico.getem.org     A     IP_DE_TU_VPS
+forum.getem.org     A     IP_DE_TU_VPS
 chat.getem.org      A     IP_DE_TU_VPS
 www.getem.org       A     IP_DE_TU_VPS
 ```
@@ -111,7 +111,7 @@ ROCKETCHAT_DB_PASSWORD=tu_password_secreto
 INDICO_SECRET_KEY=tu_secret_key
 
 # Configuración de dominios
-INDICO_BASE_URL=https://indico.getem.org
+INDICO_BASE_URL=https://forum.getem.org
 ROOT_URL=https://chat.getem.org
 
 # Configuración email (MailerLite)
@@ -131,7 +131,7 @@ mkdir -p nginx/ssl
 sudo apt install certbot python3-certbot-nginx -y
 
 # Generar certificados (necesita Nginx temporal)
-sudo certbot --nginx -d indico.getem.org -d chat.getem.org
+sudo certbot --nginx -d forum.getem.org -d chat.getem.org
 ```
 
 ---
@@ -169,7 +169,7 @@ docker-compose logs -f rocketchat
 docker-compose logs -f nginx
 
 # Health checks
-curl https://indico.getem.org/
+curl https://forum.getem.org/
 curl https://chat.getem.org/
 ```
 
@@ -197,10 +197,10 @@ docker stats
 #### 3. Certificados SSL
 ```bash
 # Verificar certificados
-openssl x509 -in nginx/ssl/indico.getem.org.crt -text -noout
+openssl x509 -in nginx/ssl/forum.getem.org.crt -text -noout
 
 # Probar conexión SSL
-openssl s_client -connect indico.getem.org:443
+openssl s_client -connect forum.getem.org:443
 ```
 
 #### 4. Integración GitHub no funciona
@@ -293,7 +293,7 @@ sudo journalctl -u docker
 ## 🌐 Post-Configuración
 
 ### Configuración Indico
-1. **Acceder a** https://indico.getem.org
+1. **Acceder a** https://forum.getem.org
 2. **Crear cuenta de administrador**
 3. **Configurar:**
    - Eventos y categorías
@@ -311,7 +311,7 @@ sudo journalctl -u docker
 ### Integración con WordPress Existente
 ```html
 <!-- Agregar enlaces en WordPress -->
-<a href="https://indico.getem.org">Gestión de Eventos</a>
+<a href="https://forum.getem.org">Gestión de Eventos</a>
 <a href="https://chat.getem.org">Chat de Comunidad</a>
 ```
 
@@ -341,7 +341,7 @@ sudo journalctl -u docker
 - [ ] Integración GitHub-Hostinger activada
 - [ ] Variables de entorno configuradas
 - [ ] Servicios iniciados correctamente
-- [ ] Indico accesible en https://indico.getem.org
+- [ ] Indico accesible en https://forum.getem.org
 - [ ] Rocket.Chat accesible en https://chat.getem.org
 - [ ] Backups configurados
 - [ ] Monitorización activada

@@ -129,7 +129,7 @@ fi
 
 # Verificar certificados SSL
 log_info "Verificando certificados SSL..."
-ssl_files=("nginx/ssl/indico.getem.org.crt" "nginx/ssl/indico.getem.org.key")
+ssl_files=("nginx/ssl/forum.getem.org.crt" "nginx/ssl/forum.getem.org.key")
 missing_ssl=()
 
 for file in "${ssl_files[@]}"; do
@@ -160,9 +160,9 @@ if [[ ${#missing_ssl[@]} -gt 0 ]]; then
         2)
             log_info "Generando certificados auto-firmados..."
             openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-                -keyout nginx/ssl/indico.getem.org.key \
-                -out nginx/ssl/indico.getem.org.crt \
-                -subj "/C=ES/ST=Madrid/L=Madrid/O=GETEM/CN=indico.getem.org"
+                -keyout nginx/ssl/forum.getem.org.key \
+                -out nginx/ssl/forum.getem.org.crt \
+                -subj "/C=ES/ST=Madrid/L=Madrid/O=GETEM/CN=forum.getem.org"
 
             log_success "Certificados auto-firmados generados."
             log_warning "Los navegadores mostrarán advertencias de seguridad."
@@ -174,7 +174,7 @@ if [[ ${#missing_ssl[@]} -gt 0 ]]; then
             echo "  3. Nginx ejecutándose temporalmente"
             echo ""
             echo "Puedes generar certificados después con:"
-            echo "  sudo certbot --nginx -d indico.getem.org -d chat.getem.org"
+            echo "  sudo certbot --nginx -d forum.getem.org -d chat.getem.org"
             ;;
         4)
             log_warning "Continuando sin SSL. Esto no es recomendado para producción."
@@ -238,12 +238,12 @@ echo ""
 log_success "¡Instalación completada!"
 echo ""
 echo -e "${BLUE}=== URLs de Acceso ===${NC}"
-echo "Indico:        https://indico.getem.org"
+echo "Indico:        https://forum.getem.org"
 echo "Rocket.Chat:   https://chat.getem.org (externo)"
 echo ""
 echo -e "${BLUE}=== Próximos Pasos ===${NC}"
 echo "1. Configurar Indico:"
-echo "   - Visita https://indico.getem.org"
+echo "   - Visita https://forum.getem.org"
 echo "   - Sigue el asistente de configuración inicial"
 echo "   - Configura eventos y categorías"
 echo ""

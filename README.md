@@ -10,7 +10,7 @@
 
 - ✅ **Optimizado para KVM2** (2GB RAM, 2 vCPU)
 - ✅ **Infraestructura compartida** (PostgreSQL, Redis, Nginx)
-- ✅ **Multi-dominio** (indico.getem.org, chat.getem.org)
+- ✅ **Multi-dominio** (forum.getem.org, chat.getem.org)
 - ✅ **SSL/TLS incluido** con certificados
 - ✅ **Health checks** automático
 - ✅ **Backup integrado** (opcional)
@@ -24,7 +24,7 @@
 │                    KVM2 (2GB RAM)                           │
 ├─────────────────────────────────────────────────────────────┤
 │  Nginx (Proxy)                                            │
-│  ├─ indico.getem.org  → Indico:8080                       │
+│  ├─ forum.getem.org  → Indico:8080                       │
 │  └─ chat.getem.org   → Rocket.Chat:3000                  │
 ├─────────────────────────────────────────────────────────────┤
 │  Infraestructura Compartida                                 │
@@ -45,7 +45,7 @@
 - **KVM2** con al menos 2GB RAM y 2 vCPU
 - **Docker** y **Docker Compose** instalados
 - **Ubuntu 20.04+** o **Debian 11+** recomendado
-- **Dominios** configurados: `indico.getem.org`, `chat.getem.org`
+- **Dominios** configurados: `forum.getem.org`, `chat.getem.org`
 
 ### Certificados SSL
 - Opción A: Certificado wildcard `*.getem.org`
@@ -72,7 +72,7 @@ nano .env
 openssl rand -hex 32  # Para secret keys
 
 # Configurar dominios y emails
-INDICO_BASE_URL=https://indico.getem.org
+INDICO_BASE_URL=https://forum.getem.org
 ROOT_URL=https://chat.getem.org
 SMTP_USERNAME=tu_email@getem.org
 ```
@@ -83,8 +83,8 @@ SMTP_USERNAME=tu_email@getem.org
 mkdir -p nginx/ssl
 
 # Copiar tus certificados aquí:
-# - nginx/ssl/indico.getem.org.crt
-# - nginx/ssl/indico.getem.org.key
+# - nginx/ssl/forum.getem.org.crt
+# - nginx/ssl/forum.getem.org.key
 # - nginx/ssl/chat.getem.org.crt
 # - nginx/ssl/chat.getem.org.key
 ```
@@ -107,7 +107,7 @@ docker-compose logs -f
 - Configurar administrador y canales
 
 ### 6. Configurar Indico
-- Abrir `https://indico.getem.org`
+- Abrir `https://forum.getem.org`
 - Seguir asistente de configuración inicial
 - Configurar eventos y categorías
 
@@ -121,7 +121,7 @@ docker-compose logs -f
 | `POSTGRES_ADMIN_PASSWORD` | Password admin PostgreSQL | Seguro y único |
 | `INDICO_DB_PASSWORD` | Password BD Indico | Seguro y único |
 | `ROCKETCHAT_DB_PASSWORD` | Password BD Rocket.Chat | Seguro y único |
-| `INDICO_BASE_URL` | URL base Indico | `https://indico.getem.org` |
+| `INDICO_BASE_URL` | URL base Indico | `https://forum.getem.org` |
 | `ROOT_URL` | URL base Rocket.Chat | `https://chat.getem.org` |
 
 ### Personalización de Recursos
@@ -267,7 +267,7 @@ docker-compose exec mongo mongo --eval "rs.status()"
 ## 🌐 Integración con Otros Servicios
 
 ### WordPress Existente
-- Enlace desde WordPress a Indico: `https://indico.getem.org`
+- Enlace desde WordPress a Indico: `https://forum.getem.org`
 - Enlace a Rocket.Chat: `https://chat.getem.org`
 - Opcional: SSO entre sistemas
 
