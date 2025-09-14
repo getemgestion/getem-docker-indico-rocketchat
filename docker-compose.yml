@@ -19,20 +19,19 @@ services:
       - nginx_logs:/var/log/nginx
     depends_on:
       - indico
-      - rocketchat
     networks:
       - shared_network
     mem_limit: 128m
     cpus: 0.2
 
-  # PostgreSQL Compartido (múltiples bases de datos)
+  # PostgreSQL Compartido (solo para Indico)
   postgres:
     image: postgres:13-alpine
-    container_name: shared_postgres
+    container_name: indico_postgres
     restart: unless-stopped
     environment:
-      - POSTGRES_MULTIPLE_DATABASES=indico,rocketchat
-      - POSTGRES_USER=shared_admin
+      - POSTGRES_MULTIPLE_DATABASES=indico
+      - POSTGRES_USER=indico_admin
       - POSTGRES_PASSWORD=${POSTGRES_ADMIN_PASSWORD}
       - POSTGRES_HOST_AUTH_METHOD=md5
     volumes:
@@ -119,87 +118,7 @@ services:
       timeout: 10s
       retries: 3
 
-  # Rocket.Chat - Plataforma de Comunicación
-  rocketchat:
-    image: rocket.chat:latest
-    container_name: rocketchat_app
-    restart: unless-stopped
-    depends_on:
-      - mongo
-      - postgres
-      - redis
-    environment:
-      # Configuración Base
-      - MONGO_URL=mongodb://mongo:27017/rocketchat?replicaSet=rs0
-      - MONGO_OPLOG_URL=mongodb://mongo:27017/local?replicaSet=rs0
-      - ROOT_URL=https://chat.getem.org
-      - PORT=3000
-
-      # Configuración PostgreSQL (opcional para some features)
-      - DATABASE_URL=postgresql://rocketchat:${ROCKETCHAT_DB_PASSWORD}@postgres:5432/rocketchat
-
-      # Configuración de Optimización para KVM2
-      - NODE_ENV=production
-      - OVERWRITE_SETTING_Accounts_TwoFactorAuthentication_Enabled=false
-      - OVERWRITE_SETTING_FileUpload_MaxFileSize=10485760
-      - OVERWRITE_SETTING_Livechat_enabled=false
-
-      # Configuración Email
-      - OVERWRITE_SETTING_MAIL_URL=smtp://mailerlite:587
-      - OVERWRITE_SETTING_MAIL_USERNAME=${SMTP_USERNAME}
-      - OVERWRITE_SETTING_MAIL_PASSWORD=${SMTP_PASSWORD}
-
-    volumes:
-      - rocketchat_data:/app/uploads
-    networks:
-      - shared_network
-    mem_limit: 512m
-    cpus: 0.8
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/api/v1/info"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-
-  # MongoDB para Rocket.Chat
-  mongo:
-    image: mongo:4.4
-    container_name: rocketchat_mongo
-    restart: unless-stopped
-    command: mongod --oplogSize 128 --replSet rs0
-    volumes:
-      - mongo_data:/data/db
-      - mongo_config:/data/configdb
-      - ./mongodb/init:/docker-entrypoint-initdb.d:ro
-    networks:
-      - shared_network
-    mem_limit: 256m
-    cpus: 0.3
-    healthcheck:
-      test: ["CMD", "mongo", "--eval", "db.adminCommand('ping')"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-
-  # MongoDB Init (para replica set)
-  mongo-init-replica:
-    image: mongo:4.4
-    container_name: mongo_init_replica
-    depends_on:
-      - mongo
-    entrypoint: ["bash", "-c", "
-      until mongo --host mongo --eval 'printjson(rs.status())' 2>/dev/null; do
-        echo 'Waiting for MongoDB to start...';
-        sleep 2;
-      done;
-      mongo --host mongo --eval 'rs.initiate({_id: \"rs0\", members: [{_id: 0, host: \"mongo:27017\"}]})';
-      echo 'Replica set initialized';
-    "]
-    networks:
-      - shared_network
-    profiles:
-      - init
-
+  
 volumes:
   # Volúmenes de infraestructura
   postgres_data:
@@ -207,10 +126,6 @@ volumes:
   redis_data:
     driver: local
   nginx_logs:
-    driver: local
-  mongo_data:
-    driver: local
-  mongo_config:
     driver: local
 
   # Volúmenes de aplicaciones
@@ -222,8 +137,6 @@ volumes:
     driver: local
   indico_uploads:
     driver: local
-  rocketchat_data:
-    driver: local
 
 networks:
   shared_network:
@@ -234,21 +147,14 @@ networks:
 
 # Perfiles para diferentes entornos
 profiles:
-  init:
-    services:
-      - mongo-init-replica
   prod:
     services:
       - nginx
       - postgres
       - redis
       - indico
-      - rocketchat
-      - mongo
   dev:
     services:
       - postgres
       - redis
       - indico
-      - rocketchat
-      - mongo

@@ -1,12 +1,12 @@
 #!/bin/bash
 
 # Script de inicialización para PostgreSQL
-# Crea múltiples bases de datos y usuarios para Indico + Rocket.Chat
+# Crea base de datos y usuario para Indico
 # Optimizado para KVM2
 
 set -e
 
-echo "=== INICIALIZACIÓN POSTGRESQL MULTIPLE DATABASES ==="
+echo "=== INICIALIZACIÓN POSTGRESQL PARA INDICO ==="
 echo "Fecha: $(date)"
 echo "Servidor: $(hostname)"
 
@@ -68,12 +68,6 @@ else
     echo "ADVERTENCIA: INDICO_DB_PASSWORD no está configurado. Omitiendo creación de base de datos Indico."
 fi
 
-# Crear base de datos para Rocket.Chat
-if [ ! -z "$ROCKETCHAT_DB_PASSWORD" ]; then
-    create_database "rocketchat" "rocketchat" "$ROCKETCHAT_DB_PASSWORD"
-else
-    echo "ADVERTENCIA: ROCKETCHAT_DB_PASSWORD no está configurado. Omitiendo creación de base de datos Rocket.Chat."
-fi
 
 # Configuración global de PostgreSQL
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
@@ -109,4 +103,4 @@ echo "Usuarios creados:"
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" -c \
     "SELECT usename FROM pg_catalog.pg_user WHERE usename NOT IN ('postgres', '$POSTGRES_USER') ORDER BY usename;"
 
-echo "=== POSTGRESQL LISTO PARA INDICO + ROCKET.CHAT ==="
+echo "=== POSTGRESQL LISTO PARA INDICO ==="

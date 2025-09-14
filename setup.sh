@@ -129,7 +129,7 @@ fi
 
 # Verificar certificados SSL
 log_info "Verificando certificados SSL..."
-ssl_files=("nginx/ssl/indico.getem.org.crt" "nginx/ssl/indico.getem.org.key" "nginx/ssl/chat.getem.org.crt" "nginx/ssl/chat.getem.org.key")
+ssl_files=("nginx/ssl/indico.getem.org.crt" "nginx/ssl/indico.getem.org.key")
 missing_ssl=()
 
 for file in "${ssl_files[@]}"; do
@@ -163,11 +163,6 @@ if [[ ${#missing_ssl[@]} -gt 0 ]]; then
                 -keyout nginx/ssl/indico.getem.org.key \
                 -out nginx/ssl/indico.getem.org.crt \
                 -subj "/C=ES/ST=Madrid/L=Madrid/O=GETEM/CN=indico.getem.org"
-
-            openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-                -keyout nginx/ssl/chat.getem.org.key \
-                -out nginx/ssl/chat.getem.org.crt \
-                -subj "/C=ES/ST=Madrid/L=Madrid/O=GETEM/CN=chat.getem.org"
 
             log_success "Certificados auto-firmados generados."
             log_warning "Los navegadores mostrarán advertencias de seguridad."
@@ -227,7 +222,7 @@ docker-compose ps
 
 # Verificar health checks
 log_info "Verificando health checks..."
-services=("indico" "rocketchat" "postgres" "redis" "mongo")
+services=("indico" "postgres" "redis")
 
 for service in "${services[@]}"; do
     if docker-compose ps | grep -q "$service.*Up"; then
@@ -244,7 +239,7 @@ log_success "¡Instalación completada!"
 echo ""
 echo -e "${BLUE}=== URLs de Acceso ===${NC}"
 echo "Indico:        https://indico.getem.org"
-echo "Rocket.Chat:   https://chat.getem.org"
+echo "Rocket.Chat:   https://chat.getem.org (externo)"
 echo ""
 echo -e "${BLUE}=== Próximos Pasos ===${NC}"
 echo "1. Configurar Indico:"
@@ -252,15 +247,14 @@ echo "   - Visita https://indico.getem.org"
 echo "   - Sigue el asistente de configuración inicial"
 echo "   - Configura eventos y categorías"
 echo ""
-echo "2. Configurar Rocket.Chat:"
-echo "   - Visita https://chat.getem.org"
-echo "   - Crea cuenta de administrador"
-echo "   - Configura canales y usuarios"
-echo ""
-echo "3. Configurar integraciones:"
-echo "   - Conectar Indico con Rocket.Chat para notificaciones"
-echo "   - Configurar email con MailerLite"
+echo "2. Integrar con Rocket.Chat existente:"
+echo "   - Configurar notificaciones desde Indico a Rocket.Chat"
+echo "   - Usar webhooks para integración"
 echo "   - Sincronizar usuarios si es necesario"
+echo ""
+echo "3. Configurar servicios adicionales:"
+echo "   - Configurar email con MailerLite"
+echo "   - Configurar backups automáticos"
 echo ""
 echo -e "${BLUE}=== Comandos Útiles ===${NC}"
 echo "Ver logs:          docker-compose logs -f [servicio]"
